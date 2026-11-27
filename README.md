@@ -1,6 +1,6 @@
 # agent1127
 
-文献证据助手从本地论文 PDF 读取文本，并保留原始 PDF 页码。
+文献证据助手从本地论文 PDF 读取文本，并按关键词或短语搜索原文。提取和搜索结果都标明 PDF 页码。
 
 ## 安装
 
@@ -21,6 +21,14 @@ python -m venv .venv
 ```
 
 输出按文件和页码排列。页码从 PDF 的第一页开始计数。空白页和纯扫描页仍有页码，输出为 `(No extractable text)`。目录模式读取该目录下的 PDF 文件。
+
+## 搜索关键词或短语
+
+```powershell
+.\.venv\Scripts\python.exe -m paper_agent search .\papers "external validation"
+```
+
+搜索不区分大小写，跨行的连续短语也能命中。结果列出文件名、页码，以及每个命中页上第一处匹配及其前后文本。当前按字面匹配，查询词应使用论文中的语言和措辞。
 
 ## 运行测试
 

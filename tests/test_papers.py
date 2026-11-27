@@ -2,10 +2,12 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
 from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
-from paper_agent.pdfs import read_pages
+from paper_agent.pdfs import PageText, read_pages
+from paper_agent.search import search_pages
 
 
 def _write_pdf(path: Path, page_lines: list[list[str]]) -> None:
@@ -61,3 +63,42 @@ def test_extract_command_labels_the_original_pdf_pages(tmp_path: Path) -> None:
 
     assert "[paper.pdf | PDF page 1]\n(No extractable text)" in result.stdout
     assert "[paper.pdf | PDF page 2]\nResults" in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("query", "expected"),
+    [
+        ("EXTERNAL validation", "[paper.pdf | PDF page 2]\nWe ran an external validation."),
+        ("missing phrase", "No matches found."),
+    ],
+)
+def test_search_command_returns_a_snippet_or_reports_no_match(
+    tmp_path: Path, query: str, expected: str
+) -> None:
+    _write_pdf(tmp_path / "paper.pdf", [["Overview"], ["We ran an external", "validation."]])
+
+    result = subprocess.run(
+        [sys.executable, "-m", "paper_agent", "search", str(tmp_path), query],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.stdout.strip() == expected
+
+
+def test_search_keeps_the_phrase_inside_a_bounded_snippet() -> None:
+    page = PageText(Path("paper.pdf"), 4, f"{'before ' * 40}基于 C++ 的方法 {'after ' * 40}")
+
+    hit, = search_pages([page], "C++ 的方法")
+
+    assert hit.source == page.source
+    assert hit.page_number == 4
+    assert "基于 C++ 的方法" in hit.snippet
+    assert hit.snippet.startswith("...") and hit.snippet.endswith("...")
+    assert len(hit.snippet) < len(page.text)
+
+
+def test_search_rejects_a_blank_phrase() -> None:
+    with pytest.raises(ValueError, match="non-empty search phrase"):
+        list(search_pages([], " \t"))
