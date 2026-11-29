@@ -50,12 +50,14 @@ def answer_message(text: str) -> dict:
     }
 
 
-def test_ask_sends_real_search_hits_back_to_the_model() -> None:
-    pages = [PageText(Path("paper.pdf"), 2, "We ran an external validation.")]
-    answer = "The study ran an external validation [paper.pdf, PDF p. 2]."
+def test_ask_searches_then_reads_the_full_page_before_answering() -> None:
+    page_text = "We ran an external validation.\n" + "Study details. " * 20 + "We used Sample B."
+    pages = [PageText(Path("paper.pdf"), 2, page_text)]
+    answer = 'The study used Sample B [paper.pdf, PDF p. 2]. "We used Sample B."'
     requests = []
     responses = [
         [tool_call("search_papers", "call_search", {"query": "external validation"})],
+        [tool_call("read_page", "call_read", {"file": "paper.pdf", "page_number": 2})],
         [answer_message(answer)],
     ]
     with mock_responses(responses, requests) as client:
@@ -66,9 +68,17 @@ def test_ask_sends_real_search_hits_back_to_the_model() -> None:
     output = requests[1]["input"][-1]
     assert output["type"] == "function_call_output"
     assert output["call_id"] == "call_search"
-    assert json.loads(output["output"])["hits"] == [
-        {"file": "paper.pdf", "page_number": 2, "snippet": pages[0].text},
-    ]
+    hit, = json.loads(output["output"])["hits"]
+    assert hit["file"] == "paper.pdf" and hit["page_number"] == 2
+    assert "external validation" in hit["snippet"]
+    assert "Sample B" not in hit["snippet"]
+    assert [tool["name"] for tool in requests[1]["tools"]] == ["read_page"]
+
+    output = requests[2]["input"][-1]
+    assert output["type"] == "function_call_output"
+    assert output["call_id"] == "call_read"
+    assert json.loads(output["output"]) == {"file": "paper.pdf", "page_number": 2, "text": page_text}
+    assert not requests[2].get("tools")
 
 
 def test_ask_stops_after_a_search_without_matches() -> None:
@@ -79,3 +89,16 @@ def test_ask_stops_after_a_search_without_matches() -> None:
         assert ask_question(client, DEFAULT_MODEL, pages, "Did they use it?") == INSUFFICIENT_EVIDENCE
 
     assert len(requests) == 1
+
+
+def test_ask_requires_a_successful_page_read_to_answer() -> None:
+    pages = [PageText(Path("paper.pdf"), 2, "We ran an external validation.")]
+    requests = []
+    responses = [
+        [tool_call("search_papers", "call_search", {"query": "external validation"})],
+        [tool_call("read_page", "call_read", {"file": "other.pdf", "page_number": 2})],
+    ]
+    with mock_responses(responses, requests) as client:
+        assert ask_question(client, DEFAULT_MODEL, pages, "Did they validate externally?") == INSUFFICIENT_EVIDENCE
+
+    assert len(requests) == 2

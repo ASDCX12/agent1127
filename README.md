@@ -32,14 +32,17 @@ python -m venv .venv
 
 ## 向论文提问
 
-在 PowerShell 7 中，将 OpenAI API 密钥设置到当前终端的环境变量，再运行 `ask`。
+在 PowerShell 中，将 OpenAI API 密钥设置到当前终端的环境变量，再运行 `ask`。
 
 ```powershell
-$env:OPENAI_API_KEY = Read-Host -MaskInput 'OpenAI API key'
+$apiKey = Read-Host 'OpenAI API key' -AsSecureString
+$env:OPENAI_API_KEY = [System.Net.NetworkCredential]::new('', $apiKey).Password
 .\.venv\Scripts\python.exe -m paper_agent ask .\papers "论文用了哪些数据集做外部验证？"
 ```
 
-`ask` 默认使用 `gpt-4.1-mini`，可用 `--model` 指定支持工具调用的模型。模型先调用 `search_papers` 选词搜索，再根据命中片段回答。问题和命中片段会发送给 OpenAI API。`extract` 和 `search` 在本地运行。
+`ask` 默认使用 `gpt-4.1-mini`，可用 `--model` 指定支持 Responses API 工具调用的模型。模型先用 `search_papers` 选词搜索，再调用 `read_page` 核对相关页的全文。回答使用 `[文件名, PDF p. 页码]` 标注出处，并附短引文。搜索无命中或选中的页没有可用正文时，程序会提示证据不足。
+
+`ask` 会把问题、命中片段和选中页的提取文本发送给 OpenAI API。`extract` 和 `search` 在本地运行。
 
 ## 运行测试
 
