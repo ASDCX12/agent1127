@@ -30,6 +30,17 @@ python -m venv .venv
 
 搜索不区分大小写，跨行的连续短语也能命中。结果列出文件名、页码，以及每个命中页上第一处匹配及其前后文本。当前按字面匹配，查询词应使用论文中的语言和措辞。
 
+## 向论文提问
+
+在 PowerShell 7 中，将 OpenAI API 密钥设置到当前终端的环境变量，再运行 `ask`。
+
+```powershell
+$env:OPENAI_API_KEY = Read-Host -MaskInput 'OpenAI API key'
+.\.venv\Scripts\python.exe -m paper_agent ask .\papers "论文用了哪些数据集做外部验证？"
+```
+
+`ask` 默认使用 `gpt-4.1-mini`，可用 `--model` 指定支持工具调用的模型。模型先调用 `search_papers` 选词搜索，再根据命中片段回答。问题和命中片段会发送给 OpenAI API。`extract` 和 `search` 在本地运行。
+
 ## 运行测试
 
 ```powershell

@@ -1,4 +1,5 @@
 import argparse
+import os
 from pathlib import Path
 
 from .pdfs import read_pages
@@ -15,6 +16,10 @@ def main() -> None:
     search = commands.add_parser("search", help="Find a phrase and show its context.")
     search.add_argument("source", type=Path, help="A PDF file or a directory of PDFs.")
     search.add_argument("query", help="The phrase to find.")
+    ask = commands.add_parser("ask", help="Ask the model a question about the papers.")
+    ask.add_argument("source", type=Path, help="A PDF file or a directory of PDFs.")
+    ask.add_argument("question", help="The research question to answer.")
+    ask.add_argument("--model", help="Override the default OpenAI model.")
     args = parser.parse_args()
 
     try:
@@ -23,13 +28,27 @@ def main() -> None:
             for page in list(pages):
                 print(f"[{page.source.name} | PDF page {page.page_number}]")
                 print(page.text.strip() or "(No extractable text)", end="\n\n")
-        else:
+        elif args.command == "search":
             hits = list(search_pages(pages, args.query))
             if not hits:
                 print("No matches found.")
             for hit in hits:
                 print(f"[{hit.source.name} | PDF page {hit.page_number}]")
                 print(hit.snippet, end="\n\n")
+        else:
+            if not os.environ.get("OPENAI_API_KEY", "").strip():
+                parser.error("Set OPENAI_API_KEY before using the ask command.")
+
+            from openai import OpenAI, OpenAIError
+
+            from .agent import DEFAULT_MODEL, ask_question
+
+            paper_pages = list(pages)
+            try:
+                with OpenAI(timeout=30.0) as client:
+                    print(ask_question(client, args.model or DEFAULT_MODEL, paper_pages, args.question))
+            except OpenAIError as error:
+                parser.error(f"OpenAI API request failed ({type(error).__name__}).")
     except (OSError, ValueError) as error:
         parser.error(str(error))
 
