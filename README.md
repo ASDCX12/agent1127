@@ -38,9 +38,14 @@ python -m venv .venv
 $apiKey = Read-Host 'OpenAI API key' -AsSecureString
 $env:OPENAI_API_KEY = [System.Net.NetworkCredential]::new('', $apiKey).Password
 .\.venv\Scripts\python.exe -m paper_agent ask .\papers "论文用了哪些数据集做外部验证？"
+.\.venv\Scripts\python.exe -m paper_agent ask .\papers "论文用了哪些数据集做外部验证？" --trace
 ```
 
-`ask` 默认使用 `gpt-4.1-mini`，可用 `--model` 指定支持 Responses API 工具调用的模型。模型先用 `search_papers` 选词搜索，再调用 `read_page` 核对相关页的全文。搜索无命中或证据有缺口时，模型可以换词重搜或读取其他页。每道问题最多执行 6 次工具调用。额度用完时，模型只能根据已经读过的页面作答。如果一次有效的读页都没有，程序会提示证据不足。回答使用 `[文件名, PDF p. 页码]` 标注出处，并附短引文。
+`ask` 默认使用 `gpt-4.1-mini`，可用 `--model` 指定支持 Responses API 工具调用和结构化输出的模型。模型先用 `search_papers` 选词搜索，再调用 `read_page` 核对相关页的全文。搜索无命中或证据有缺口时，模型可以换词重搜或读取其他页。每道问题最多执行 6 次工具调用。额度用完时，模型只能根据已经读过的页面作答。
+
+模型用 JSON 分别返回答案和引文。程序逐条核对引用页是否读过，以及引文是否能在该页找到。通过检查后，程序按 `[文件名, PDF p. 页码]` 输出证据。没有可用证据时会提示证据不足。引文无法核对时会报告错误。
+
+`--trace` 将搜索词、命中数、读取的页码以及停止原因写到标准错误流。答案和引文仍输出到标准输出。
 
 `ask` 会把问题、命中片段和选中页的提取文本发送给 OpenAI API。`extract` 和 `search` 在本地运行。
 

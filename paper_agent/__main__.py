@@ -1,4 +1,5 @@
 import argparse
+import logging
 import os
 from pathlib import Path
 
@@ -20,6 +21,7 @@ def main() -> None:
     ask.add_argument("source", type=Path, help="A PDF file or a directory of PDFs.")
     ask.add_argument("question", help="The research question to answer.")
     ask.add_argument("--model", help="Override the default OpenAI model.")
+    ask.add_argument("--trace", action="store_true", help="Show tool calls and results on stderr.")
     args = parser.parse_args()
 
     try:
@@ -42,6 +44,10 @@ def main() -> None:
             from openai import OpenAI, OpenAIError
 
             from .agent import DEFAULT_MODEL, ask_question
+
+            if args.trace:
+                logging.basicConfig(format="%(message)s")
+                logging.getLogger("paper_agent.agent").setLevel(logging.INFO)
 
             paper_pages = list(pages)
             try:
