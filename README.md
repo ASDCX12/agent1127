@@ -1,6 +1,6 @@
 # agent1127
 
-文献证据助手从本地论文 PDF 读取文本，并按关键词或短语搜索原文。提取和搜索结果都标明 PDF 页码。
+文献证据助手从本地论文 PDF 检索原文、核对页面并回答问题。答案附带文件名、PDF 页码和经过校验的引文。
 
 ## 安装
 
@@ -10,6 +10,8 @@
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
+
+安装后可以直接运行 `.\.venv\Scripts\python.exe -m evals` 体验离线评测。评测会自动生成两份示例 PDF。
 
 ## 提取 PDF 文本
 
@@ -43,7 +45,7 @@ $env:OPENAI_API_KEY = [System.Net.NetworkCredential]::new('', $apiKey).Password
 
 `ask` 默认使用 `gpt-4.1-mini`，可用 `--model` 指定支持 Responses API 工具调用和结构化输出的模型。模型先用 `search_papers` 选词搜索，再调用 `read_page` 核对相关页的全文。搜索无命中或证据有缺口时，模型可以换词重搜或读取其他页。每道问题最多执行 6 次工具调用。额度用完时，模型只能根据已经读过的页面作答。
 
-模型用 JSON 分别返回答案和引文。程序逐条核对引用页是否读过，以及引文是否能在该页找到。通过检查后，程序按 `[文件名, PDF p. 页码]` 输出证据。没有可用证据时会提示证据不足。引文无法核对时会报告错误。
+模型用 JSON 分别返回答案和引文。程序逐条核对引用页是否读过，以及引文是否能在该页找到。通过检查后，程序按 `[文件名, PDF p. 页码]` 输出证据。没有可用证据或模型返回空引文列表时，程序提示证据不足。引文无法核对时会报告错误。
 
 `--trace` 将搜索词、命中数、读取的页码以及停止原因写到标准错误流。答案和引文仍输出到标准输出。
 
@@ -62,6 +64,8 @@ $env:OPENAI_API_KEY = [System.Net.NetworkCredential]::new('', $apiKey).Password
 ```powershell
 .\.venv\Scripts\python.exe -m evals --live
 ```
+
+离线演示中，`lane-external` 会先用 `cross-dataset check` 搜索，再改用 `external validation`，读出 `lane-detection.pdf` 第 3 页的 HarborRoad。离线通过率反映这些固定场景下的程序行为。在线评分按预设要点和引文匹配，开放式回答仍需结合原文判断。
 
 ## 运行测试
 

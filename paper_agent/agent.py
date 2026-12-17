@@ -246,11 +246,13 @@ def _parse_answer(response: Response, pages_read: dict[tuple[str, int], str]) ->
     payload = _parse_json_object(response.output_text)
     answer = payload.get("answer")
     citations = payload.get("citations")
-    if not isinstance(answer, str) or not answer.strip() or not isinstance(citations, list):
+    if not isinstance(answer, str) or not isinstance(citations, list):
         raise ValueError("The model did not return a valid structured answer.")
     if not citations:
         LOGGER.info("No citations supplied for the answer.")
         return PaperAnswer(INSUFFICIENT_EVIDENCE)
+    if not answer.strip():
+        raise ValueError("The model did not return a valid structured answer.")
 
     sources = tuple(_verify_citation(citation, pages_read) for citation in citations)
     LOGGER.info("Verified %d citation(s).", len(sources))

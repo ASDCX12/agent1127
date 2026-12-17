@@ -191,13 +191,28 @@ def test_ask_rejects_a_fabricated_quote_or_an_unread_page(page_number: int, quot
             ask_question(client, DEFAULT_MODEL, pages, "Did they validate externally?")
 
 
-def test_ask_reports_insufficient_evidence_for_an_answer_without_citations() -> None:
+@pytest.mark.parametrize("answer", ["The paper does not identify the sample.", "", " \n"])
+def test_ask_reports_insufficient_evidence_for_an_answer_without_citations(answer: str) -> None:
     pages = [PageText(Path("paper.pdf"), 2, "We ran an external validation.")]
     requests = []
     responses = [
         [tool_call("search_papers", "call_search", {"query": "external validation"})],
         [tool_call("read_page", "call_read", {"file": "paper.pdf", "page_number": 2})],
-        [answer_message("The paper does not identify the sample.")],
+        [answer_message(answer)],
     ]
     with mock_responses(responses, requests) as client:
         assert ask_question(client, DEFAULT_MODEL, pages, "Which sample was used?") == INSUFFICIENT_EVIDENCE
+
+
+def test_ask_rejects_a_blank_answer_with_citations() -> None:
+    page_text = "We ran an external validation."
+    pages = [PageText(Path("paper.pdf"), 2, page_text)]
+    requests = []
+    responses = [
+        [tool_call("search_papers", "call_search", {"query": "external validation"})],
+        [tool_call("read_page", "call_read", {"file": "paper.pdf", "page_number": 2})],
+        [answer_message("", [{"file": "paper.pdf", "page_number": 2, "quote": page_text}])],
+    ]
+    with mock_responses(responses, requests) as client:
+        with pytest.raises(ValueError, match="valid structured answer"):
+            ask_question(client, DEFAULT_MODEL, pages, "Did they validate externally?")
