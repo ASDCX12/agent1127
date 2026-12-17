@@ -49,6 +49,20 @@ $env:OPENAI_API_KEY = [System.Net.NetworkCredential]::new('', $apiKey).Password
 
 `ask` 会把问题、命中片段和选中页的提取文本发送给 OpenAI API。`extract` 和 `search` 在本地运行。
 
+## 运行固定评测
+
+评测用两份自动生成的示例 PDF 和 10 道固定题，包含 7 道有依据的题和 3 道证据不足的题。有答案的题检查答案要点、文件和页码、关键引文。证据不足的题检查程序是否提示证据不足且不输出引文。
+
+```powershell
+.\.venv\Scripts\python.exe -m evals
+```
+
+默认模式使用预设的模型响应，运行实际的 PDF 提取、工具调用循环和引文校验。配置 `OPENAI_API_KEY` 后，可用以下命令让真实模型回答同一批题。两种模式都会逐题显示结果，有失败时返回非零退出码。
+
+```powershell
+.\.venv\Scripts\python.exe -m evals --live
+```
+
 ## 运行测试
 
 ```powershell
